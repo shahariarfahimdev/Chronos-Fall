@@ -82,3 +82,4 @@ New York City College of Technology (CUNY)
 **CHRONOS FALL: 300 SECONDS**
 
 *Time is your greatest enemy.*
+<img width="1081" height="236" alt="image" src="https://github.com/user-attachments/assets/42d778a3-3526-4bef-bd29-c46a96a34026" />
