@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CHRONOS FALL: 300 SECONDS — Survival Adventure RPG</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-display: 'Cinzel', serif;
+    --font-sans: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #07090d; color: #f1f5f9;
+    font-family: var(--font-sans);
+  }
+  .font-display { font-family: var(--font-display); }
+  .font-mono-code { font-family: var(--font-mono); }
+
+  /* Custom Scrollbar for Modals */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(245, 158, 11, 0.7); }
+
+  /* Animations */
+  @keyframes pulseRed {
+    0%, 100% { box-shadow: inset 0 0 60px rgba(220, 38, 38, 0.15); }
+    50% { box-shadow: inset 0 0 130px rgba(220, 38, 38, 0.55); }
+  }
+  .critical-vignette {
+    animation: pulseRed 1s infinite ease-in-out;
+  }
+
+  @keyframes floatSlow {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+  }
+  .float-anim { animation: floatSlow 3.5s ease-in-out infinite; }
+
+  @keyframes shakeHit {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-8px, 4px); }
+    40% { transform: translate(8px, -4px); }
+    60% { transform: translate(-6px, -3px); }
+    80% { transform: translate(6px, 3px); }
+  }
+  .shake-anim { animation: shakeHit 0.35s ease-in-out; }
+
+  @keyframes lungeRight {
+    0% { transform: translateX(0) scale(1); }
+    40% { transform: translateX(35px) scale(1.06); }
+    100% { transform: translateX(0) scale(1); }
+  }
+  .lunge-right { animation: lungeRight 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+
+  @keyframes lungeLeft {
+    0% { transform: translateX(0) scale(1); }
+    40% { transform: translateX(-42px) scale(1.08); }
+    100% { transform: translateX(0) scale(1); }
+  }
+  .lunge-left { animation: lungeLeft 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .glass-panel {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(9, 13, 22, 0.94));
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  }
+  .btn-indie {
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    transition: all 0.18s ease;
+  }
+  .btn-indie:hover:not(:disabled) {
+    border-color: rgba(251, 191, 36, 0.85);
+    background: linear-gradient(180deg, rgba(51, 65, 85, 0.95) 0%, rgba(30, 41, 59, 0.98) 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.22);
+  }
+  .btn-indie:active:not(:disabled) { transform: translateY(1px); }
+  .btn-indie:disabled { opacity: 0.45; cursor: not-allowed; }
+</style>
+</head>
+<body>
+
+<!-- Main Game Viewport -->
+<div id="app-root" class="relative w-screen h-screen overflow-hidden bg-slate-950">
+
+  <!-- 2.5D World Canvas -->
+  <canvas id="world-canvas" class="block w-full h-full"></canvas>
+
+  <!-- Critical 30s Red Overlay -->
+  <div id="critical-overlay" class="pointer-events-none fixed inset-0 z-20 hidden critical-vignette"></div>
+
+  <!-- 60s Warning Banner -->
+  <div id="warning-banner" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-30 hidden">
+    <div class="px-6 py-2.5 rounded-full bg-red-950/90 border border-red-500/80 text-red-200 font-display tracking-widest text-sm md:text-base shadow-2xl flex items-center gap-3">
+      <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+      <span id="warning-banner-text">STRUCTURAL COLLAPSE IMMINENT — 60 SECONDS REMAINING</span>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="pointer-events-none fixed top-24 right-4 z-40 flex flex-col gap-2 max-w-xs"></div>
+
+  <!-- ==================== GAMEPLAY HUD ==================== -->
+  <div id="gameplay-hud" class="pointer-events-none fixed inset-0 z-10 hidden flex flex-col justify-between p-3 md:p-5">
+
+    <!-- Top Bar: Territory, Objective, Countdown, Key Badges -->
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <!-- Territory & Objective Card -->
+      <div class="pointer-events-auto glass-panel rounded-xl px-4 py-2.5 max-w-sm">
+        <div class="flex items-center gap-2">
+          <span id="hud-zone-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Territory 1/5</span>
+          <h2 id="hud-zone-name" class="font-display font-bold text-sm md:text-base text-amber-300 tracking-wide">Emerald Hollow</h2>
+        </div>
+        <p id="hud-objective" class="text-xs text-slate-300 mt-1 leading-snug">Explore the forest, speak with the Traveler, and find the Dungeon Key.</p>
+      </div>
+
+      <!-- Center: The Last Five Minutes Countdown -->
+      <div class="glass-panel rounded-2xl px-5 py-2 border-amber-500/40 flex flex-col items-center mx-auto md:mx-0">
+        <span class="text-[10px] uppercase tracking-[0.22em] text-slate-400 font-semibold">Chronos Collapse</span>
+        <div id="hud-timer" class="font-mono-code text-2xl md:text-3xl font-bold text-amber-400 tracking-wider">05:00.0</div>
+      </div>
+
+      <!-- Right: Key Items & Quick Menu -->
+      <div class="pointer-events-auto flex items-center gap-2">
+        <div class="glass-panel rounded-xl px-3 py-2 flex items-center gap-2.5" title="Required Escape Keys & Codes">
+          <div id="badge-key" class="flex items-center gap-1 text-xs font-semibold text-slate-500" title="Dungeon Key (Map 1)">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-700" id="dot-key"></span>
+            <span>KEY</span>
+          </div>
+          <div class="w-px h-4 bg-slate-700"></div>
+          <div id="badge-lab" class="flex items-center gap-1 text-xs font-semibold text-slate-500" title="Lab Access Code (Map 2)">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-700" id="dot-lab"></span>
+            <span id="hud-lab-code">LAB:----</span>
+          </div>
+          <div class="w-px h-4 bg-slate-700"></div>
+          <div id="badge-crystal" class="flex items-center gap-1 text-xs font-semibold text-slate-500" title="Crystal Sequence Code (Map 3)">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-700" id="dot-crystal"></span>
+            <span id="hud-crystal-code">CRY:----</span>
+          </div>
+        </div>
+        <button id="btn-pause" class="btn-indie p-2.5 rounded-xl text-slate-200" title="Pause & Settings (Esc)">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Bar: Vitals, Quick Actions & Mini-Map -->
+    <div class="flex items-end justify-between gap-3">
+      <!-- Bottom-Left: Player Portrait, HP, Stamina, Statuses -->
+      <div class="pointer-events-auto glass-panel rounded-2xl p-3 flex items-center gap-3 w-full max-w-xs md:max-w-sm">
+        <div id="hud-player-portrait" class="w-14 h-14 rounded-xl overflow-hidden border border-amber-500/40 bg-slate-900 shrink-0"></div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between">
+            <span id="hud-player-name" class="font-bold text-xs md:text-sm text-white truncate">Maya Lin</span>
+            <span id="hud-torch-indicator" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">TORCH LIT</span>
+          </div>
+          <!-- HP Bar -->
+          <div class="mt-1.5">
+            <div class="flex justify-between text-[10px] font-mono-code text-slate-300 mb-0.5">
+              <span>HP</span>
+              <span id="hud-hp-text">100/100</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-200" style="width: 100%"></div>
+            </div>
+          </div>
+          <!-- Stamina Bar -->
+          <div class="mt-1.5">
+            <div class="flex justify-between text-[10px] font-mono-code text-slate-300 mb-0.5">
+              <span>STAMINA</span>
+              <span id="hud-sta-text">100/100</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hud-sta-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Center: Action Shortcuts (Desktop & Touch) -->
+      <div class="pointer-events-auto flex items-center gap-2 mb-1">
+        <button id="btn-interact" class="btn-indie px-4 py-3 rounded-xl font-semibold text-xs md:text-sm text-amber-200 flex items-center gap-2 shadow-lg">
+          <span>Interact</span>
+          <kbd class="hidden md:inline px-1.5 py-0.5 text-[10px] bg-slate-800 rounded border border-slate-600">E</kbd>
+        </button>
+        <button id="btn-quick-heal" class="btn-indie px-3.5 py-3 rounded-xl font-semibold text-xs md:text-sm text-emerald-300 flex items-center gap-1.5 shadow-lg">
+          <span>Heal (<span id="hud-potion-count">2</span>)</span>
+          <kbd class="hidden md:inline px-1.5 py-0.5 text-[10px] bg-slate-800 rounded border border-slate-600">H</kbd>
+        </button>
+        <button id="btn-inventory" class="btn-indie px-3.5 py-3 rounded-xl font-semibold text-xs md:text-sm text-sky-200 flex items-center gap-1.5 shadow-lg">
+          <span>Bag</span>
+          <kbd class="hidden md:inline px-1.5 py-0.5 text-[10px] bg-slate-800 rounded border border-slate-600">I</kbd>
+        </button>
+        <button id="btn-bestiary-hud" class="btn-indie px-3 py-3 rounded-xl font-semibold text-xs md:text-sm text-rose-200 hidden sm:flex items-center gap-1.5 shadow-lg">
+          <span>Bestiary</span>
+          <kbd class="hidden md:inline px-1.5 py-0.5 text-[10px] bg-slate-800 rounded border border-slate-600">B</kbd>
+        </button>
+      </div>
+
+      <!-- Bottom-Right: Interactive Mini-Map -->
+      <div class="pointer-events-auto glass-panel rounded-2xl p-2 hidden sm:flex flex-col items-center">
+        <canvas id="minimap-canvas" width="136" height="104" class="rounded-lg bg-slate-950 border border-slate-800"></canvas>
+        <span class="text-[9px] uppercase tracking-widest text-slate-400 mt-1">Radar / Terrain</span>
+      </div>
+    </div>
+
+    <!-- Mobile Virtual Touch D-Pad (Visible on Touch / Small Screens) -->
+    <div id="mobile-controls" class="pointer-events-auto md:hidden fixed bottom-24 left-4 z-20 flex flex-col items-center gap-1 opacity-80">
+      <button data-dir="up" class="touch-dir w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 flex items-center justify-center text-white active:bg-amber-500/40">▲</button>
+      <div class="flex gap-1">
+        <button data-dir="left" class="touch-dir w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 flex items-center justify-center text-white active:bg-amber-500/40">◀</button>
+        <button data-dir="down" class="touch-dir w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 flex items-center justify-center text-white active:bg-amber-500/40">▼</button>
+        <button data-dir="right" class="touch-dir w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 flex items-center justify-center text-white active:bg-amber-500/40">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CINEMATIC MAIN MENU ==================== -->
+  <div id="main-menu" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/75 via-slate-950/60 to-slate-950/90 backdrop-blur-[3px]">
+    <div class="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <!-- Left: Emblem & Title -->
+      <div class="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold tracking-widest uppercase mb-4 float-anim">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          Chronos Containment Breach // 300 Seconds
+        </div>
+        <h1 class="font-display text-4xl sm:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-amber-200 via-amber-400 to-orange-600 drop-shadow-lg leading-tight">
+          CHRONOS FALL: 300 SECONDS
+        </h1>
+        <p class="mt-3 text-slate-300 text-sm sm:text-base max-w-xl leading-relaxed">
+          Deep beneath an uncharted wilderness, an ancient subterranean facility is collapsing. Traverse five lethal ecosystems, outsmart apex predators, decode forgotten security locks, and escape before the clock hits zero.
+        </p>
+
+        <!-- Active Survivor & Difficulty Preview Pill -->
+        <div class="mt-6 glass-panel rounded-2xl p-3.5 flex items-center gap-4 w-full max-w-md">
+          <div id="menu-char-preview" class="w-14 h-14 rounded-xl overflow-hidden border border-amber-500/40 shrink-0"></div>
+          <div class="text-left flex-1">
+            <div class="text-xs text-slate-400">Selected Survivor</div>
+            <div id="menu-char-name" class="font-bold text-white text-sm">Maya Lin — Field Researcher</div>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-xs text-amber-300 font-semibold">Difficulty: <span id="menu-diff-label">Normal</span></span>
+              <span class="text-slate-600">•</span>
+              <span class="text-xs text-emerald-400 font-mono-code">Best: <span id="menu-best-time">--:--</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Menu Navigation Card -->
+      <div class="lg:col-span-5 glass-panel rounded-3xl p-6 flex flex-col gap-2.5">
+        <button id="menu-btn-new" class="btn-indie w-full py-3.5 px-5 rounded-xl font-display font-bold text-base text-amber-300 flex items-center justify-between">
+          <span>NEW EXPEDITION</span>
+          <span class="text-xs font-sans text-amber-400/80">05:00.0 →</span>
+        </button>
+        <button id="menu-btn-continue" class="btn-indie w-full py-3 px-5 rounded-xl font-semibold text-sm text-slate-200 flex items-center justify-between" disabled>
+          <span>CONTINUE SAVED RUN</span>
+          <span id="menu-save-tag" class="text-xs text-slate-400">No Save</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="menu-btn-chars" class="btn-indie py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm text-slate-200">Survivors</button>
+          <button id="menu-btn-diff" class="btn-indie py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm text-slate-200">Difficulty</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="menu-btn-bestiary" class="btn-indie py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm text-slate-200">Apex Bestiary</button>
+          <button id="menu-btn-achievements" class="btn-indie py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm text-slate-200">Achievements</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="menu-btn-howto" class="btn-indie py-2 px-3 rounded-xl font-medium text-xs text-slate-300">Guide</button>
+          <button id="menu-btn-leaderboard" class="btn-indie py-2 px-3 rounded-xl font-medium text-xs text-slate-300">Records</button>
+          <button id="menu-btn-audio" class="btn-indie py-2 px-3 rounded-xl font-medium text-xs text-slate-300">Audio</button>
+        </div>
+        <button id="menu-btn-credits" class="text-xs text-slate-400 hover:text-amber-300 mt-1 text-center transition">Credits & Architecture Notes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CHARACTER DIALOGUE OVERLAY ==================== -->
+  <div id="dialogue-overlay" class="fixed inset-0 z-30 hidden flex items-end justify-center p-4 sm:p-8 bg-slate-950/60 backdrop-blur-[2px]">
+    <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-6 border-amber-500/40 shadow-2xl">
+      <div class="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+        <!-- Character Portrait -->
+        <div class="flex flex-col items-center shrink-0">
+          <div id="dlg-portrait" class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-amber-400/60 bg-slate-900 shadow-lg"></div>
+          <span id="dlg-mood" class="mt-1.5 text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-semibold">Urgent</span>
+        </div>
+        <!-- Dialogue Text & Choices -->
+        <div class="flex-1 w-full">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <div>
+              <h3 id="dlg-speaker" class="font-display font-bold text-lg text-amber-300">Unknown Traveler</h3>
+              <p id="dlg-role" class="text-xs text-slate-400">Wandering Archivist</p>
+            </div>
+            <button id="dlg-skip-btn" class="text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded bg-slate-800/80">Skip [Space]</button>
+          </div>
+          <p id="dlg-text" class="mt-3 text-sm sm:text-base text-slate-100 leading-relaxed min-h-[4.5rem]"></p>
+          <div id="dlg-choices" class="mt-4 flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ANIMAL ENCOUNTER SPLASH ==================== -->
+  <div id="encounter-splash" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-6 border-rose-500/50 text-center">
+      <span id="enc-threat-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-rose-500/20 text-rose-300 border border-rose-500/40">APEX THREAT DETECTED</span>
+      <div id="enc-portrait" class="w-36 h-36 mx-auto my-4 rounded-2xl overflow-hidden border-2 border-rose-500/60 bg-slate-900 shadow-2xl"></div>
+      <h2 id="enc-name" class="font-display text-2xl sm:text-3xl font-black text-white">Bengal Stalker</h2>
+      <p id="enc-subtitle" class="text-xs text-rose-300 uppercase tracking-widest mt-1">Ambush Predator • High Pounce Damage</p>
+      <p id="enc-desc" class="mt-3 text-sm text-slate-300 leading-relaxed">Crouches low in dense foliage before launching devastating leaps. Watch its posture and Dodge when it prepares to pounce.</p>
+      <div class="mt-4 flex justify-center gap-4 text-xs font-mono-code text-slate-300">
+        <span class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700">HP: <strong id="enc-hp" class="text-rose-400">110</strong></span>
+        <span class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700">Weakness: <strong id="enc-weak" class="text-amber-300">Counter / Dodge</strong></span>
+      </div>
+      <button id="enc-engage-btn" class="btn-indie w-full mt-6 py-3.5 rounded-xl font-display font-bold text-base text-rose-200 border-rose-500/50">
+        ENGAGE IN COMBAT
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== TACTICAL COMBAT ARENA ==================== -->
+  <div id="battle-screen" class="fixed inset-0 z-30 hidden flex flex-col justify-between p-3 sm:p-6 bg-slate-950">
+    <!-- Dynamic Territory Arena Canvas Background -->
+    <canvas id="battle-bg-canvas" class="fixed inset-0 w-full h-full pointer-events-none"></canvas>
+
+    <!-- Battle Top Header: Timer + Enemy Status -->
+    <div class="relative z-10 flex flex-wrap items-center justify-between gap-3">
+      <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3">
+        <span class="text-xs uppercase tracking-widest text-rose-400 font-bold">Combat</span>
+        <span id="btl-timer" class="font-mono-code text-lg font-bold text-amber-400">04:32.0</span>
+      </div>
+
+      <!-- Enemy HP & Intent Card -->
+      <div class="glass-panel rounded-2xl p-3.5 w-full max-w-md border-rose-500/30">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 id="btl-enemy-name" class="font-display font-bold text-base sm:text-lg text-white">Apex Bengal Tiger</h3>
+            <span id="btl-enemy-status" class="text-[11px] text-amber-300 font-medium">Intent: Stalking Prey</span>
+          </div>
+          <span id="btl-enemy-hp-text" class="font-mono-code text-xs text-rose-300">140 / 140</span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-slate-900 mt-2 overflow-hidden border border-slate-700">
+          <div id="btl-enemy-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-orange-500 transition-all duration-200" style="width: 100%"></div>
+        </div>
+        <div id="btl-enemy-telegraph" class="mt-2 text-xs px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200 hidden">
+          ⚠ Telegraph Warning
+        </div>
+      </div>
+    </div>
+
+    <!-- Battle Center Stage: Player & Enemy Sprites + Floating Damage -->
+    <div class="relative z-10 flex-1 flex items-center justify-around max-w-4xl w-full mx-auto my-2">
+      <!-- Player Combatant -->
+      <div id="btl-player-stage" class="flex flex-col items-center">
+        <div id="btl-player-sprite" class="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl overflow-hidden border-2 border-emerald-400/50 bg-slate-900/80 shadow-2xl"></div>
+        <span class="mt-2 px-3 py-0.5 rounded-full bg-slate-900/90 text-xs font-semibold text-emerald-300 border border-emerald-500/30" id="btl-player-stance">Ready</span>
+      </div>
+
+      <!-- Center Floating Combat Log / Damage Popup -->
+      <div class="flex flex-col items-center text-center max-w-xs px-2">
+        <div id="btl-dmg-popup" class="font-display font-black text-3xl sm:text-4xl text-amber-300 drop-shadow-lg opacity-0 transition-all duration-300">-32</div>
+        <p id="btl-log" class="mt-2 text-xs sm:text-sm text-slate-200 bg-slate-950/75 px-3.5 py-2 rounded-xl border border-slate-800">
+          The predator circles you. Choose your stance wisely!
+        </p>
+      </div>
+
+      <!-- Enemy Combatant -->
+      <div id="btl-enemy-stage" class="flex flex-col items-center">
+        <div id="btl-enemy-sprite" class="w-36 h-36 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-rose-500/50 bg-slate-900/80 shadow-2xl"></div>
+        <span class="mt-2 px-3 py-0.5 rounded-full bg-slate-900/90 text-xs font-semibold text-rose-300 border border-rose-500/30" id="btl-enemy-phase">Phase 1</span>
+      </div>
+    </div>
+
+    <!-- Battle Bottom Controls: Player Vitals + Tactical Action Deck -->
+    <div class="relative z-10 max-w-4xl w-full mx-auto glass-panel rounded-3xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-3 pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-4 flex-1 min-w-[220px]">
+          <div class="flex-1">
+            <div class="flex justify-between text-xs font-mono-code mb-1">
+              <span class="text-emerald-300 font-bold">HEALTH</span>
+              <span id="btl-player-hp-text">100/100</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden">
+              <div id="btl-player-hp-bar" class="h-full bg-emerald-500 transition-all duration-200" style="width:100%"></div>
+            </div>
+          </div>
+          <div class="flex-1">
+            <div class="flex justify-between text-xs font-mono-code mb-1">
+              <span class="text-amber-300 font-bold">STAMINA</span>
+              <span id="btl-player-sta-text">100/100</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden">
+              <div id="btl-player-sta-bar" class="h-full bg-amber-400 transition-all duration-200" style="width:100%"></div>
+            </div>
+          </div>
+        </div>
+        <div id="btl-status-pills" class="flex items-center gap-1.5 text-xs"></div>
+      </div>
+
+      <!-- 6 Tactical Buttons -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <button id="btl-act-attack" class="btn-indie p-2.5 rounded-xl text-left flex flex-col justify-between">
+          <span class="font-bold text-xs sm:text-sm text-white">1. Strike</span>
+          <span class="text-[10px] text-slate-400">15 STA • Reliable hit</span>
+        </button>
+        <button id="btl-act-special" class="btn-indie p-2.5 rounded-xl text-left flex flex-col justify-between border-amber-400/50">
+          <span id="btl-special-name" class="font-bold text-xs sm:text-sm text-amber-300">2. Power Slash</span>
+          <span class="text-[10px] text-slate-400">35 STA • High / Break</span>
+        </button>
+        <button id="btl-act-defend" class="btn-indie p-2.5 rounded-xl text-left flex flex-col justify-between">
+          <span class="font-bold text-xs sm:text-sm text-sky-300">3. Guard</span>
+          <span class="text-[10px] text-slate-400">-65% DMG & +30 STA</span>
+        </button>
+        <button id="btl-act-dodge" class="btn-indie p-2.5 rounded-xl text-left flex flex-col justify-between">
+          <span class="font-bold text-xs sm:text-sm text-emerald-300">4. Dodge</span>
+          <span class="text-[10px] text-slate-400">20 STA • Evade Heavy</span>
+        </button>
+        <button id="btl-act-heal" class="btn-indie p-2.5 rounded-xl text-left flex flex-col justify-between">
+          <span class="font-bold text-xs sm:text-sm text-teal-300">5. Heal (<span id="btl-potions">2</span>)</span>
+          <span class="text-[10px] text-slate-400">+50 HP • Instant</span>
+        </button>
+        <button id="btl-act-antidote" class="btn-indie p-2.5 rounded-xl text-left flex flex-col justify-between">
+          <span class="font-bold text-xs sm:text-sm text-purple-300">6. Cure / Flare</span>
+          <span class="text-[10px] text-slate-400">Antidote / Torch</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INTERACTIVE CRYSTAL / CODE PUZZLE MODAL ==================== -->
+  <div id="puzzle-modal" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 border-cyan-500/40 text-center">
+      <h3 id="puz-title" class="font-display text-xl font-bold text-cyan-300">Harmonic Crystal Resonance</h3>
+      <p id="puz-desc" class="text-xs sm:text-sm text-slate-300 mt-2">Repeat the glowing crystal harmonic sequence to unlock the cavern cipher.</p>
+      <div id="puz-body" class="my-5"></div>
+      <div class="flex justify-center gap-3">
+        <button id="puz-close-btn" class="btn-indie px-5 py-2 rounded-xl text-xs font-semibold text-slate-300">Step Back</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== UNIVERSAL MODAL (INVENTORY, BESTIARY, CHARS, ETC.) ==================== -->
+  <div id="universal-modal" class="fixed inset-0 z-40 hidden flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-3xl w-full max-h-[86vh] flex flex-col overflow-hidden border-slate-700">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h2 id="modal-title" class="font-display text-xl font-bold text-amber-300">Inventory & Field Notes</h2>
+        <button id="modal-close" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+      <div id="modal-content" class="p-6 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ENDINGS / GAME OVER SCREEN ==================== -->
+  <div id="ending-screen" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-slate-950/95 backdrop-blur-lg">
+    <div class="glass-panel rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center border-amber-500/40">
+      <span id="end-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-amber-500/20 text-amber-300">EXPEDITION COMPLETE</span>
+      <h1 id="end-title" class="font-display text-3xl sm:text-5xl font-black text-white mt-3">THE DAWN BEYOND</h1>
+      <p id="end-story" class="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed"></p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-6 text-left">
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[10px] uppercase text-slate-400">Time Remaining</div>
+          <div id="end-stat-time" class="font-mono-code text-lg font-bold text-amber-400">01:14.2</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[10px] uppercase text-slate-400">Predators Defeated</div>
+          <div id="end-stat-kills" class="font-mono-code text-lg font-bold text-rose-400">5</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[10px] uppercase text-slate-400">Secrets & Lore</div>
+          <div id="end-stat-secrets" class="font-mono-code text-lg font-bold text-emerald-400">4 / 5</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[10px] uppercase text-slate-400">Ending Rank</div>
+          <div id="end-stat-rank" class="font-display text-lg font-bold text-sky-300">S-RANK</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3">
+        <button id="end-btn-retry" class="btn-indie px-6 py-3 rounded-xl font-display font-bold text-sm text-amber-300">Play Again</button>
+        <button id="end-btn-menu" class="btn-indie px-6 py-3 rounded-xl font-semibold text-sm text-slate-200">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), show=(id,on=true)=>$(id).classList.toggle('hidden',!on), txt=(id,v)=>$(id).textContent=v;
+const zones=[['Emerald Hollow','Find the hidden key, then reach the eastern gate.','#183e32','#65a36b','Traveler','The key lies near the waterfall. Follow the golden marker.'],['Tiger Territory','Defeat the Bengal tiger to recover the lab code.','#35452a','#a8a85b','Researcher','Watch for the tiger’s pounce. Dodge, then strike.'],['Crystal Caverns','Defeat the cobra and repeat the crystal sequence.','#25244b','#67c9ec','Miner','The crystals remember their order. Watch carefully.'],['Forbidden Wilderness','Gather firewood, light the torch and defeat the wolf.','#182936','#728e9b','Ranger','Fire breaks the wolf’s advantage. Collect the wood first.'],['Final Escape','Defeat the guardian and activate the escape lever.','#42252b','#e28b51','Engineer','All three credentials are required. Guard against the guardian’s heavy attacks.']];
+const chars=[['Maya Lin','Field Researcher',100,22],['Alex Vale','Rescue Specialist',125,19],['Rin Sol','Scout',90,27]];
+const foes=[null,['Bengal Tiger',100,'pounce','Dodge the pounce, then counter.','🐅'],['King Cobra',78,'venom','Guard against venom; cure poison.','🐍'],['Alpha Wolf',105,'flank','Use the torch to disrupt its attack.','🐺'],['Obsidian Guardian',145,'crush','Guard heavy attacks; dodge its second phase.','🐆']];
+const canvas=$('world-canvas'),ctx=canvas.getContext('2d'); let state='MENU',r=null,selected=0,diff='Normal',keys={},last=performance.now(),battle=null,modalReturn='MENU',sound=true,ac,sequence=[],input=[],puzzleToken=0;
+const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let records=read('chronos_records',[]), achievements=read('chronos_achievements',[]);
+function beep(f=440,d=.1){if(!sound)return;try{ac??=new AudioContext();ac.resume();let o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.045,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch{}}
+function portrait(kind,color='#d4a85f'){let animal=kind==='🐅'||kind==='🐍'||kind==='🐺'||kind==='🐆';return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="g"><stop stop-color="${color}"/><stop offset="1" stop-color="#101827"/></radialGradient></defs><rect width="100" height="100" fill="url(#g)"/>${animal?`<text x="50" y="72" text-anchor="middle" font-size="65">${kind}</text>`:`<path d="M12 100Q15 68 50 67Q85 68 88 100" fill="#263a49"/><path d="M27 42Q23 12 50 12Q80 12 76 46L70 65 50 77 30 65Z" fill="#b98665"/><path d="M25 43Q16 8 50 7Q83 8 77 42L62 24 35 30Z" fill="#20252d"/><path d="M35 45h10m10 0h10" stroke="#17212c" stroke-width="4"/><path d="M44 62h13" stroke="#633d32" stroke-width="2"/>`}</svg>`}
+function setState(s){state=s;for(const [id,v] of Object.entries({'main-menu':s==='MENU','gameplay-hud':s==='PLAYING','dialogue-overlay':s==='DIALOGUE','encounter-splash':s==='ENCOUNTER','battle-screen':s==='BATTLE','puzzle-modal':s==='PUZZLE','universal-modal':s==='MODAL','ending-screen':s==='ENDING'}))show(id,v);}
+function menu(){setState('MENU');txt('menu-char-name',chars[selected].slice(0,2).join(' — '));$('menu-char-preview').innerHTML=portrait('human',['#b98950','#557b92','#9873a0'][selected]);txt('menu-diff-label',diff);txt('menu-best-time',records.length?fmt(records[0].time):'--:--');let saved=read('chronos_save',null);$('menu-btn-continue').disabled=!saved;txt('menu-save-tag',saved?'Available':'No Save');}
+function fmt(t){return `${String(Math.floor(Math.max(0,t)/60)).padStart(2,'0')}:${Math.max(0,t)%60<10?'0':''}${(Math.max(0,t)%60).toFixed(1)}`}
+function start(){r={z:0,x:110,y:300,time:300,hp:chars[selected][2],max:chars[selected][2],sta:100,potions:3,cures:2,key:false,lab:'',crystal:'',torch:false,kills:0,secrets:0,done:{},char:selected,diff};setState('PLAYING');hud();beep(550);}
+function save(){if(r)write('chronos_save',r)}
+function toast(s){let e=document.createElement('div');e.className='glass-panel rounded-xl p-3 text-sm text-amber-200';e.textContent=s;$('toast-container').append(e);setTimeout(()=>e.remove(),2600)}
+function hud(){let z=zones[r.z];txt('hud-zone-badge',`Territory ${r.z+1}/5`);txt('hud-zone-name',z[0]);txt('hud-objective',z[1]);txt('hud-player-name',chars[r.char][0]);$('hud-player-portrait').innerHTML=portrait('human');txt('hud-hp-text',`${Math.ceil(r.hp)}/${r.max}`);$('hud-hp-bar').style.width=100*r.hp/r.max+'%';txt('hud-sta-text',Math.floor(r.sta)+'/100');$('hud-sta-bar').style.width=r.sta+'%';txt('hud-potion-count',r.potions);txt('hud-lab-code','LAB:'+(r.lab||'----'));txt('hud-crystal-code','CRY:'+(r.crystal||'----'));for(const [k,v] of [['key',r.key],['lab',r.lab],['crystal',r.crystal]])$('dot-'+k).style.background=v?'#34d399':'#334155';show('hud-torch-indicator',r.torch);}
+function objects(){if(!r)return [];let z=r.z,a=[{x:200,y:170,type:'npc',label:zones[z][4]},{x:860,y:300,type:'gate',label:z===4?'Escape lever':'Next territory'}];if(z===0&&!r.key)a.push({x:480,y:420,type:'key',label:'Hidden key'});if(z>0&&!r.done[z])a.push({x:570,y:300,type:'enemy',label:foes[z][0]});if(z===2&&!r.crystal)a.push({x:700,y:430,type:'puzzle',label:'Crystal altar'});if(z===3&&!r.torch)a.push({x:370,y:420,type:'wood',label:'Firewood & torch'});return a;}
+function interact(){if(state!=='PLAYING')return;let o=objects().sort((a,b)=>Math.hypot(a.x-r.x,a.y-r.y)-Math.hypot(b.x-r.x,b.y-r.y))[0];if(!o||Math.hypot(o.x-r.x,o.y-r.y)>85){toast('Move closer to a glowing marker.');return}beep();switch(o.type){case'npc':txt('dlg-speaker',zones[r.z][4]);txt('dlg-role','Territory guide');txt('dlg-mood',['Calm','Alarmed','Focused','Wary','Urgent'][r.z]);$('dlg-portrait').innerHTML=portrait('human',['#66966b','#aa8050','#597bbd','#7a8794','#c26743'][r.z]);txt('dlg-text',zones[r.z][5]);$('dlg-choices').innerHTML='<button class="btn-indie rounded-xl px-4 py-2" id="dlg-ok">Understood</button>';setState('DIALOGUE');$('dlg-ok').onclick=()=>setState('PLAYING');break;case'key':r.key=true;r.secrets++;toast('Dungeon Key acquired');break;case'wood':r.torch=true;r.secrets++;toast('Torch lit');break;case'enemy':encounter();break;case'puzzle':if(!r.done[2])toast('Defeat the cobra first.');else puzzle();break;case'gate':if(![r.key,r.lab,r.crystal,r.torch&&r.done[3],r.done[4]&&r.key&&r.lab&&r.crystal][r.z]){toast('Complete the territory objective first.');break}if(r.z===4){end(true);return}r.z++;r.x=110;r.y=300;r.hp=Math.min(r.max,r.hp+25);r.sta=100;toast(zones[r.z][0]);save();break;}hud()}
+function encounter(){let f=foes[r.z];txt('enc-name',f[0]);txt('enc-subtitle','Apex predator • '+f[2]);txt('enc-desc',f[3]);txt('enc-hp',f[1]);txt('enc-weak',f[3]);$('enc-portrait').innerHTML=portrait(f[4]);setState('ENCOUNTER')}
+function engage(){let f=foes[r.z],mult={Easy:.75,Normal:1,Hard:1.2,Nightmare:1.4}[r.diff];battle={hp:Math.round(f[1]*mult),max:Math.round(f[1]*mult),turn:0,poison:0,mult,busy:false};$('btl-enemy-sprite').innerHTML=portrait(f[4]);$('btl-player-sprite').innerHTML=portrait('human');txt('btl-enemy-name',f[0]);setState('BATTLE');battleHUD();}
+function intent(){return battle.turn%3===1?'heavy':battle.turn%3===2?'recover':'quick'}
+function battleHUD(){let b=battle;txt('btl-enemy-status','Intent: '+(intent()==='heavy'?foes[r.z][2].toUpperCase():intent()));txt('btl-enemy-hp-text',`${b.hp} / ${b.max}`);$('btl-enemy-hp-bar').style.width=100*b.hp/b.max+'%';txt('btl-player-hp-text',`${Math.ceil(r.hp)}/${r.max}`);$('btl-player-hp-bar').style.width=100*r.hp/r.max+'%';txt('btl-player-sta-text',Math.floor(r.sta)+'/100');$('btl-player-sta-bar').style.width=r.sta+'%';txt('btl-potions',r.potions);txt('btl-enemy-phase',b.hp<b.max/2?'Phase 2':'Phase 1');txt('btl-status-pills',b.poison?'POISONED':'');show('btl-enemy-telegraph',intent()==='heavy');txt('btl-enemy-telegraph','Heavy attack incoming — guard or dodge!')}
+function act(a){if(state!=='BATTLE'||battle.busy)return;let b=battle,cost=[15,35,0,20,0,0][a];if(r.sta<cost){toast('Not enough stamina. Guard to recover.');return}if(a===4&&!r.potions){toast('No potions left');return}if(a===5&&!r.cures&&!r.torch){toast('No antidote or torch');return}r.sta-=cost;let damage=0,hit=intent()==='heavy'?27:intent()==='recover'?0:12;hit*=b.mult;if(a===0||a===1)damage=chars[r.char][3]*(a===1?1.8:1)*(intent()==='recover'?1.4:1);if(a===2){hit*=.35;r.sta+=30}if(a===3){hit*=intent()==='heavy'?.05:.4;damage=intent()==='heavy'?16:0}if(a===4){r.potions--;r.hp=Math.min(r.max,r.hp+50)}if(a===5){if(b.poison&&r.cures){r.cures--;b.poison=0}else if(r.torch){damage=18;hit*=.2}else{r.cures--;hit*=.5}}if(r.z===2&&intent()==='heavy'&&a!==3&&a!==2)b.poison=3;if(b.poison){hit+=4;b.poison--}b.hp=Math.max(0,b.hp-Math.round(damage));r.sta=Math.min(100,r.sta+8);if(b.hp>0)r.hp=Math.max(0,r.hp-Math.round(hit));txt('btl-log',`You dealt ${Math.round(damage)} damage. ${b.hp?`Received ${Math.round(hit)} damage.`:'Predator defeated!'}`);beep(damage?180:380);b.turn++;battleHUD();if(!r.hp){end(false);return}if(!b.hp){r.done[r.z]=true;r.kills++;if(r.z===1)r.lab=String(1000+Math.floor(Math.random()*9000));r.hp=Math.min(r.max,r.hp+15);r.sta=100;setState('PLAYING');hud();toast('Victory! '+(r.z===1?'Lab code recovered.':''));save();}}
+function puzzle(){sequence=Array.from({length:4},()=>Math.floor(Math.random()*4));input=[];setState('PUZZLE');let token=++puzzleToken;const colors=['#f87171','#60a5fa','#34d399','#c084fc'];$('puz-body').innerHTML='<p id="puz-hint" class="mb-3">Memorize the sequence</p><div class="grid grid-cols-2 gap-3">'+colors.map((c,i)=>`<button id="gem${i}" style="background:${c};opacity:.45" class="rounded-xl h-20 text-2xl font-bold text-slate-950" disabled>${i+1}</button>`).join('')+'</div>';sequence.forEach((n,i)=>{setTimeout(()=>{if(token!==puzzleToken)return;$('gem'+n).style.opacity=1;beep(330+n*110)},i*650+300);setTimeout(()=>{if(token===puzzleToken)$('gem'+n).style.opacity=.45},i*650+750)});setTimeout(()=>{if(token!==puzzleToken)return;txt('puz-hint','Repeat the sequence');colors.forEach((c,i)=>{$('gem'+i).disabled=false;$('gem'+i).onclick=()=>{if(i!==sequence[input.length]){toast('Wrong sequence — try again');puzzle();return}input.push(i);beep(330+i*110);if(input.length===4){r.crystal=sequence.map(n=>n+1).join('');r.secrets++;setState('PLAYING');hud();toast('Crystal cipher acquired')}}})},3000)}
+function end(win){setState('ENDING');txt('end-badge',win?'FACILITY ESCAPED':'EXPEDITION FAILED');txt('end-title',win?'THE DAWN BEYOND':'TIME HAS FALLEN');txt('end-story',win?'You escaped the collapsing facility. The wilderness is behind you.':'Your expedition ended. Learn the predator patterns and try again.');txt('end-stat-time',fmt(r.time));txt('end-stat-kills',r.kills);txt('end-stat-secrets',r.secrets+' / 3');txt('end-stat-rank',win?(r.time>90?'S-RANK':'A-RANK'):'FAILED');if(win){records.push({time:r.time,char:chars[r.char][0]});records.sort((a,b)=>b.time-a.time);records=records.slice(0,8);write('chronos_records',records);if(!achievements.includes('Escape artist'))achievements.push('Escape artist');write('chronos_achievements',achievements)}try{localStorage.removeItem('chronos_save')}catch{}}
+function modal(title,html){modalReturn=state;txt('modal-title',title);$('modal-content').innerHTML=html;setState('MODAL')}
+const button=(s,id)=>`<button class="btn-indie rounded-xl p-3 m-1" id="${id}">${s}</button>`;
+function closeModal(){setState(modalReturn);if(state==='MENU')menu()}
+function info(type){if(type==='chars'){modal('Choose survivor',chars.map((c,i)=>button(`${c[0]} — ${c[1]} | HP ${c[2]}`,'char'+i)).join(''));chars.forEach((c,i)=>$('char'+i).onclick=()=>{selected=i;closeModal()})}else if(type==='diff'){modal('Difficulty',['Easy','Normal','Hard','Nightmare'].map(d=>button(d,'diff'+d)).join(''));['Easy','Normal','Hard','Nightmare'].forEach(d=>$('diff'+d).onclick=()=>{diff=d;closeModal()})}else if(type==='bestiary')modal('Apex Bestiary',foes.slice(1).map(f=>`<div class="flex gap-4 items-center"><div class="w-20 h-20 shrink-0">${portrait(f[4])}</div><div><b>${f[0]}</b><p>${f[3]}</p></div></div>`).join(''));else if(type==='achievements')modal('Achievements',achievements.join('<br>')||'Escape the facility to earn your first achievement.');else if(type==='leaderboard')modal('Local records',records.map((v,i)=>`${i+1}. ${v.char} — ${fmt(v.time)} remaining`).join('<br>')||'No completed runs yet.');else if(type==='audio'){modal('Audio',button(sound?'Mute sound':'Enable sound','toggleSound'));$('toggleSound').onclick=()=>{sound=!sound;closeModal()}}else if(type==='inventory')modal('Inventory',`Potions: ${r.potions}<br>Antidotes: ${r.cures}<br>Dungeon key: ${r.key?'Yes':'No'}<br>Lab code: ${r.lab||'Missing'}<br>Crystal code: ${r.crystal||'Missing'}<br>Torch: ${r.torch?'Lit':'Missing'}`);else if(type==='pause'){save();modal('Expedition paused',button('Resume','resume')+button('Save & return to menu','saveMenu'));$('resume').onclick=closeModal;$('saveMenu').onclick=()=>{save();menu()}}else if(type==='credits')modal('Credits','CHRONOS FALL — HTML5 Canvas survival RPG. Procedural scenery, illustrated interface and synthesized sound.');else modal('Field guide','Move with WASD or arrows / touch controls. Approach markers and press E. H heals, I opens inventory, Esc pauses. Combat: keys 1–6. Collect all credentials and escape within five minutes.');}
+function heal(){if(r.potions&&r.hp<r.max){r.potions--;r.hp=Math.min(r.max,r.hp+50);hud();beep(650)}}
+function draw(){let w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}let z=r?.z||0,zone=zones[z];ctx.setTransform(w/960,0,0,h/600,0,0);let g=ctx.createLinearGradient(0,0,960,600);g.addColorStop(0,zone[2]);g.addColorStop(1,'#080f18');ctx.fillStyle=g;ctx.fillRect(0,0,960,600);let rand=i=>((Math.sin(i*127.1+z*311.7)*43758.5453)%1+1)%1;for(let i=0;i<180;i++){let x=rand(i*3)*960,y=rand(i*3+1)*600;if(y>245&&y<355)continue;let s=8+rand(i*3+2)*24;ctx.fillStyle=zone[3]+'55';ctx.beginPath();if(z===2){ctx.moveTo(x,y-s);ctx.lineTo(x+s*.5,y);ctx.lineTo(x,y+s*.5);ctx.lineTo(x-s*.5,y);ctx.closePath()}else if(z===4||z===1){ctx.rect(x,y,s*1.5,s*.7)}else{ctx.ellipse(x,y,s,s*.65,0,0,Math.PI*2)}ctx.fill()}ctx.strokeStyle=zone[3]+'35';ctx.lineWidth=70;ctx.beginPath();ctx.moveTo(0,300);ctx.bezierCurveTo(300,270,650,330,960,300);ctx.stroke();if(z===0){ctx.strokeStyle='#42a8c888';ctx.lineWidth=28;ctx.beginPath();ctx.moveTo(410,0);ctx.bezierCurveTo(330,170,560,390,440,600);ctx.stroke()}if(r){for(let o of objects()){ctx.fillStyle='#fbbf2430';ctx.beginPath();ctx.arc(o.x,o.y,30,0,7);ctx.fill();ctx.strokeStyle='#fbbf24';ctx.lineWidth=2;ctx.stroke();ctx.font='25px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText({npc:'◆',gate:'➜',key:'⚿',enemy:foes[z]?.[4],puzzle:'◇',wood:'♨'}[o.type],o.x,o.y+8);ctx.font='bold 12px sans-serif';ctx.fillText(o.label,o.x,o.y+46)}ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(r.x,r.y+13,15,7,0,0,7);ctx.fill();ctx.fillStyle='#f2c77c';ctx.beginPath();ctx.arc(r.x,r.y-13,8,0,7);ctx.fill();ctx.fillStyle='#4bc6b5';ctx.fillRect(r.x-8,r.y-5,16,22);let m=$('minimap-canvas').getContext('2d');m.fillStyle=zone[2];m.fillRect(0,0,136,104);for(let o of objects()){m.fillStyle='#fbbf24';m.fillRect(o.x/960*136,o.y/600*104,4,4)}m.fillStyle='#fff';m.fillRect(r.x/960*136,r.y/600*104,4,4)} }
+function loop(now){let dt=Math.min(.1,(now-last)/1000);last=now;if(r&&['PLAYING','DIALOGUE','ENCOUNTER','BATTLE','PUZZLE'].includes(state)){r.time=Math.max(0,r.time-dt);txt('hud-timer',fmt(r.time));txt('btl-timer',fmt(r.time));show('critical-overlay',r.time<=30);show('warning-banner',r.time<=60&&r.time>55);if(!r.time)end(false);if(state==='PLAYING'){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);let n=Math.hypot(dx,dy)||1;r.x=Math.max(25,Math.min(935,r.x+dx/n*240*dt));r.y=Math.max(100,Math.min(520,r.y+dy/n*240*dt));}}else{show('critical-overlay',false);show('warning-banner',false)}draw();requestAnimationFrame(loop)}
+$('menu-btn-new').onclick=start;$('menu-btn-continue').onclick=()=>{r=read('chronos_save',null);if(r){setState('PLAYING');hud()}};for(let t of ['chars','diff','bestiary','achievements','howto','leaderboard','audio','credits'])$('menu-btn-'+t).onclick=()=>info(t);$('btn-interact').onclick=interact;$('btn-quick-heal').onclick=heal;$('btn-inventory').onclick=()=>info('inventory');$('btn-bestiary-hud').onclick=()=>info('bestiary');$('btn-pause').onclick=()=>info('pause');$('modal-close').onclick=closeModal;$('dlg-skip-btn').onclick=()=>setState('PLAYING');$('enc-engage-btn').onclick=engage;$('puz-close-btn').onclick=()=>{puzzleToken++;setState('PLAYING')};$('end-btn-retry').onclick=start;$('end-btn-menu').onclick=menu;['attack','special','defend','dodge','heal','antidote'].forEach((a,i)=>$('btl-act-'+a).onclick=()=>act(i));window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(e.repeat)return;if(state==='PLAYING'){if(k==='e')interact();if(k==='h')heal();if(k==='i')info('inventory');if(k==='b')info('bestiary');if(k==='escape')info('pause')}else if(state==='BATTLE'&&/^[1-6]$/.test(k))act(+k-1);else if(state==='DIALOGUE'&&k===' ')setState('PLAYING');else if(state==='MODAL'&&k==='escape')closeModal()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);window.addEventListener('blur',()=>keys={});document.querySelectorAll('.touch-dir').forEach(b=>{let k='arrow'+b.dataset.dir;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=true};b.onpointerup=b.onpointercancel=()=>keys[k]=false});menu();requestAnimationFrame(loop);
+</script>
+</body></html>
