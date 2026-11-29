@@ -58,7 +58,7 @@ Every second matters.
 
 ## 🌐 Live Game
 
-Coming soon — GitHub Pages.
+[Play Chronos Fall](https://shahariarfahimdev.github.io/Chronos-Fall/index.html)
 
 ## 🔮 Future Improvements
 
