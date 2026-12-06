@@ -83,3 +83,9 @@ New York City College of Technology (CUNY)
 
 *Time is your greatest enemy.*
 <img width="1081" height="236" alt="image" src="https://github.com/user-attachments/assets/42d778a3-3526-4bef-bd29-c46a96a34026" />
+
+## Portfolio navigation
+
+**Featured project · Project 6 of 27.** Browser survival RPG with timed exploration and combat.
+
+[Browse projects in recommended order](https://github.com/shahariarfahimdev/ShahariarFahimDev-Studio#project-index--recommended-viewing-order).
